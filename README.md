@@ -4,6 +4,8 @@ Triagem automática de pacotes para centro de distribuição. O leitor lê a eti
 
 C# e .NET 8, SignalR, Entity Framework Core, Angular 22 e Three.js.
 
+**[Abrir a demonstração](https://beladevduarte.github.io/rampa-certa/)**, que roda no navegador, sem instalar nada.
+
 ![Tela da esteira, com as 12 rampas e a lista do que precisa de alguém](docs/esteira.jpg)
 
 A esteira deste repositório é simulada: nenhum equipamento real foi conectado.
