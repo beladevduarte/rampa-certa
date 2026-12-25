@@ -1,0 +1,9 @@
+{
+  "/api": {
+    "target": "http://localhost:5080"
+  },
+  "/tempo-real": {
+    "target": "http://localhost:5080",
+    "ws": true
+  }
+}

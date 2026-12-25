@@ -1,0 +1,12 @@
+bin/
+obj/
+.vs/
+*.db
+*.db-shm
+*.db-wal
+node_modules/
+painel/dist/
+painel/.angular/
+painel/public/motor/
+src/RampaCerta.Api/wwwroot/
+TestResults/
