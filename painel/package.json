@@ -6,7 +6,7 @@
     "demo": "npm run motor && ng serve --configuration demo",
     "motor": "node scripts/copiar-motor.mjs",
     "build": "ng build",
-    "build:demo": "npm run motor && ng build --configuration demo",
+    "build:demo": "npm run motor && ng build --configuration demo --base-href /rampa-certa/",
     "test": "ng test --watch=false"
   },
   "private": true,

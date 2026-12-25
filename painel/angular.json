@@ -55,7 +55,6 @@
             },
             "demo": {
               "outputHashing": "all",
-              "baseHref": "/rampa-certa/",
               "fileReplacements": [
                 {
                   "replace": "src/ambiente.ts",
@@ -76,8 +75,7 @@
               "buildTarget": "painel:build:development"
             },
             "demo": {
-              "buildTarget": "painel:build:development,demo",
-              "servePath": "/"
+              "buildTarget": "painel:build:development,demo"
             }
           },
           "defaultConfiguration": "development",
