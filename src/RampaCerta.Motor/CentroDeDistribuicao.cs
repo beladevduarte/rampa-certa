@@ -35,13 +35,12 @@ public sealed class CentroDeDistribuicao
         _sorteio = new Random(semente);
 
         var ceps = TabelaDeCeps.Brasil;
-        var rampas = DestinosIniciais.Select((padrao, i) =>
-        {
-            var numero = i + 1;
-            var codigo = destinos?.GetValueOrDefault(numero) ?? padrao;
-            var destino = ceps.DestinoPorCodigo(codigo) ?? ceps.DestinoPorCodigo(padrao);
-            return new Rampa(numero, destino, CapacidadeDaGaiola, inicio);
-        });
+        var iniciais = DestinosIniciais.Select(codigo => ceps.DestinoPorCodigo(codigo)!).ToArray();
+        var escolhidos = iniciais.Select((padrao, i) =>
+            destinos?.GetValueOrDefault(i + 1) is { } codigo ? ceps.DestinoPorCodigo(codigo) ?? padrao : padrao).ToArray();
+        // Destinos salvos que deixariam algum sem rampa não servem: a esteira entupiria.
+        if (ceps.Destinos.Except(escolhidos).Any()) escolhidos = iniciais;
+        var rampas = escolhidos.Select((destino, i) => new Rampa(i + 1, destino, CapacidadeDaGaiola, inicio));
 
         _triador = new Triador(ceps, rampas, RampaConferencia, CapacidadeConferencia);
         _esteira = new EsteiraSimulada(_triador, Tracado.Padrao, _sorteio);
@@ -155,6 +154,9 @@ public sealed class CentroDeDistribuicao
         if (codigo is null || _triador.Ceps.DestinoPorCodigo(codigo) is not { } destino)
             return Resultado.Recusado("Esse destino não existe.");
         if (rampa.Destino == destino) return Resultado.Recusado($"A rampa {rampa.Numero} já é de {destino.Nome}.");
+        // Pacote sem rampa lota a conferência, volta para a esteira e em minutos para o centro inteiro.
+        if (!_triador.Rampas.Any(r => r != rampa && r.Destino == rampa.Destino))
+            return Resultado.Recusado($"A rampa {rampa.Numero} é a única de {rampa.Destino!.Nome}. Abra outra antes.");
         if (rampa.Quantidade > 0 || rampa.Errados.Count > 0)
             return Resultado.Recusado($"Feche a gaiola da rampa {rampa.Numero} antes de mudar o destino.");
         rampa.MudarDestino(destino);

@@ -21,6 +21,8 @@ A esteira deste repositório é simulada: nenhum equipamento real foi conectado.
 | Pacote caiu na rampa errada | O sensor percebe, a rampa para de receber e a tela diz qual pacote tirar e qual é a rampa dele. |
 | Esteira lotada | A entrada fecha antes de entupir. |
 | CEP sem rota | Vai direto para a conferência. |
+| Troca que deixaria um destino sem rampa | É recusada: sem saída, os pacotes dele voltariam para a esteira até parar tudo. |
+| Painel com o wi-fi ruim | Perde os quadros do meio, sem atrasar a esteira nem os outros painéis. |
 
 ## As telas
 

@@ -1,20 +1,17 @@
 using System.Diagnostics;
 using System.Threading.Channels;
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using RampaCerta.Motor;
 using RampaCerta.Motor.Triagem;
 
 namespace RampaCerta.Api;
 
-public sealed class TempoReal : Hub;
-
 /// <summary>
 /// Dono do centro em memória. O laço da esteira e os comandos do painel disputam a mesma
 /// trava, e as gravações vão para uma fila para o banco nunca segurar a esteira.
 /// </summary>
 public sealed class CentroAoVivo(
-    IHubContext<TempoReal> painel, IServiceScopeFactory escopos, IConfiguration configuracao, ILogger<CentroAoVivo> log)
+    Transmissao transmissao, IServiceScopeFactory escopos, IConfiguration configuracao, ILogger<CentroAoVivo> log)
     : BackgroundService
 {
     private static readonly TimeSpan Batida = TimeSpan.FromMilliseconds(100);
@@ -47,11 +44,17 @@ public sealed class CentroAoVivo(
 
     public Resultado Executar(Comando comando)
     {
-        Resultado resultado;
-        lock (_trava) resultado = _centro.Executar(comando);
-        if (resultado.Ok) _gravacoes.Writer.TryWrite((comando, resultado.Mensagem));
-        return resultado;
+        // A ação entra na fila dentro da trava: fora dela, duas trocas de destino ao mesmo tempo
+        // poderiam ser gravadas na ordem inversa da que valeu.
+        lock (_trava)
+        {
+            var resultado = _centro.Executar(comando);
+            if (resultado.Ok) _gravacoes.Writer.TryWrite(new Acao(comando, resultado.Mensagem, DateTime.UtcNow));
+            return resultado;
+        }
     }
+
+    private sealed record Acao(Comando Comando, string Detalhe, DateTime QuandoUtc);
 
     protected override Task ExecuteAsync(CancellationToken parar) => Task.WhenAll(Rodar(parar), Gravar());
 
@@ -72,7 +75,7 @@ public sealed class CentroAoVivo(
                     _centro.Avancar(passou);
                     if (impar = !impar) quadro = _centro.Fotografar();
                 }
-                if (quadro is not null) await painel.Clients.All.SendAsync("quadro", quadro, parar);
+                if (quadro is not null) transmissao.Enviar(quadro);
             }
         }
         catch (OperationCanceledException) { }
@@ -89,7 +92,7 @@ public sealed class CentroAoVivo(
                 await using var escopo = escopos.CreateAsyncScope();
                 var banco = escopo.ServiceProvider.GetRequiredService<Banco>();
                 if (item is GaiolaFechada gaiola) banco.Gaiolas.Add(Registrar(gaiola));
-                else if (item is ValueTuple<Comando, string> acao) await Registrar(banco, acao.Item1, acao.Item2);
+                else if (item is Acao acao) await Registrar(banco, acao);
                 await banco.SaveChangesAsync();
             }
             catch (Exception erro)
@@ -105,11 +108,12 @@ public sealed class CentroAoVivo(
         AberturaUtc = g.Abertura.UtcDateTime, FechamentoUtc = g.Fechamento.UtcDateTime,
     };
 
-    private static async Task Registrar(Banco banco, Comando comando, string detalhe)
+    private static async Task Registrar(Banco banco, Acao acao)
     {
+        var comando = acao.Comando;
         banco.Acoes.Add(new()
         {
-            QuandoUtc = DateTime.UtcNow, Tipo = comando.Tipo.ToString(), Rampa = comando.Rampa, Detalhe = detalhe,
+            QuandoUtc = acao.QuandoUtc, Tipo = comando.Tipo.ToString(), Rampa = comando.Rampa, Detalhe = acao.Detalhe,
         });
 
         if (comando is not { Tipo: TipoComando.MudarDestino, Rampa: { } rampa, Destino: { } codigo }) return;

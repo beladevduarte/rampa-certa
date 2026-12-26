@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using RampaCerta.Api;
 using RampaCerta.Motor;
@@ -6,6 +7,11 @@ var construtor = WebApplication.CreateBuilder(args);
 var servicos = construtor.Services;
 
 servicos.AddDbContext<Banco>(o => o.UseSqlite(construtor.Configuration.GetConnectionString("Banco")));
+servicos.AddSingleton(s =>
+{
+    var painel = s.GetRequiredService<IHubContext<TempoReal>>();
+    return new Transmissao((conexao, quadro) => painel.Clients.Client(conexao).SendAsync("quadro", quadro));
+});
 servicos.AddSingleton<CentroAoVivo>();
 servicos.AddHostedService(s => s.GetRequiredService<CentroAoVivo>());
 servicos.AddProblemDetails();

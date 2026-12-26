@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -66,6 +67,19 @@ public sealed class ApiTestes : IDisposable
         Assert.Equal("A esteira já está parada.", corpo.GetProperty("mensagem").GetString());
 
         Assert.Equal(HttpStatusCode.BadRequest, (await Mandar(cliente, new { tipo = "Inventado" })).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{ "rampa": 3 }""")]
+    [InlineData("null")]
+    public async Task Comando_sem_tipo_e_recusado_e_nao_para_a_esteira(string corpo)
+    {
+        var cliente = Subir().CreateClient();
+        var resposta = await cliente.PostAsync("/api/comandos", new StringContent(corpo, Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+        Assert.True((await cliente.GetFromJsonAsync<JsonElement>("/api/quadro")).GetProperty("ligada").GetBoolean());
     }
 
     [Fact]

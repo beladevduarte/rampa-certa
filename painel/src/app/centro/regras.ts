@@ -27,6 +27,10 @@ export function situacaoDa(rampa: Rampa): string {
   return rampa.quantidade >= rampa.capacidade * 0.8 ? 'Quase cheia' : 'Recebendo';
 }
 
+/** Destino sem rampa entope a esteira, então a única rampa de um destino não pode mudar. */
+export const unicaDoDestino = (rampa: Rampa, rampas: Rampa[]): boolean =>
+  !rampas.some((r) => r.numero !== rampa.numero && r.destino.codigo === rampa.destino.codigo);
+
 /** Segundos até cada pacote chegar à rampa, do mais próximo para o mais distante. */
 export function chegandoNa(rampa: number, caixas: Caixa[], planta: Planta): number[] {
   const { comprimento, rampas } = planta.tracado;

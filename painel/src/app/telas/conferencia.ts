@@ -143,7 +143,11 @@ export class TelaConferencia {
 
   constructor() {
     const rampa = this.centro.planta()!.rampaConferencia;
-    void this.centro.executar({ tipo: 'AssumirRampa', rampa }, true);
+    // Assume ao abrir e de novo a cada reconexão.
+    effect(() => {
+      this.centro.voltas();
+      void this.centro.executar({ tipo: 'AssumirRampa', rampa }, true);
+    });
     inject(DestroyRef).onDestroy(() => void this.centro.executar({ tipo: 'LiberarRampa', rampa }, true));
     effect(() => {
       this.etiquetaAtual();

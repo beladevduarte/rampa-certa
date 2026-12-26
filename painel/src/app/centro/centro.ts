@@ -12,6 +12,8 @@ export class Centro {
   readonly planta = signal<Planta | null>(null);
   readonly quadro = signal<Quadro | null>(null);
   readonly conectado = signal(true);
+  /** Quantas vezes a conexão voltou. O servidor pode ter reiniciado e esquecido quem está em cada rampa. */
+  readonly voltas = signal(0);
   readonly falhou = signal(false);
   readonly aviso = signal<Aviso | null>(null);
 
@@ -20,7 +22,10 @@ export class Centro {
       .iniciar({
         planta: (p) => this.planta.set(p),
         quadro: (q) => this.quadro.set(q),
-        conexao: (c) => this.conectado.set(c),
+        conexao: (ligada) => {
+          if (ligada && !this.conectado()) this.voltas.update((v) => v + 1);
+          this.conectado.set(ligada);
+        },
       })
       .catch(() => this.falhou.set(true));
   }

@@ -171,6 +171,11 @@ export class TelaRampa {
       aoSair(() => void this.centro.executar({ tipo: 'LiberarRampa', rampa }, true));
     });
 
+    effect(() => {
+      if (this.centro.voltas() && untracked(this.rampa))
+        void this.centro.executar({ tipo: 'AssumirRampa', rampa: untracked(this.id) }, true);
+    });
+
     const urgencia = computed(() => (this.rampa() && this.tarefa().tom === 'urgente' ? this.tarefa().titulo : ''));
     effect(() => {
       if (urgencia()) untracked(() => this.preferencias.chamar());
