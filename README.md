@@ -101,3 +101,7 @@ Um dos testes simula quatro horas de operação, com três sementes diferentes, 
 - O estado da esteira vive na memória de um servidor só. No banco ficam as gaiolas, as ações e os destinos.
 - O botão de parar é um comando de software e não substitui a parada de emergência física.
 - As faixas de CEP seguem a divisão geral por estado e não cobrem exceções.
+
+## Licença
+
+MIT. Veja o arquivo [LICENSE](LICENSE).
