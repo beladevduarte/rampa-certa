@@ -2,7 +2,7 @@
 
 Triagem automática de pacotes para centro de distribuição. O leitor lê a etiqueta na esteira, o sistema encontra o destino pelo CEP e aciona o desviador da rampa certa. Quem trabalha na rampa acompanha tudo em um painel feito para ser entendido de longe e usado com pressa.
 
-C# e .NET 8, SignalR, Entity Framework Core, Angular 22 e Three.js.
+C# e .NET 10, SignalR, Entity Framework Core, Angular 22 e Three.js.
 
 **[Abrir a demonstração](https://beladevduarte.github.io/rampa-certa/)**, que roda no navegador, sem instalar nada.
 
@@ -72,7 +72,7 @@ Na API, o laço da esteira e os comandos do painel usam a mesma trava, e as grav
 
 ## Rodar
 
-Precisa do .NET 8 e do Node 24.
+Precisa do .NET 10 e do Node 24.
 
 ```sh
 dotnet run --project src/RampaCerta.Api
