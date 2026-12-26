@@ -106,6 +106,38 @@ public class CentroTestes
     }
 
     [Fact]
+    public void Nenhum_destino_fica_sem_rampa()
+    {
+        var centro = Novo();
+        Fazer(centro, TipoComando.AssumirRampa, 3);
+        var recusa = Fazer(centro, TipoComando.MudarDestino, 3, destino: "SPC");
+        Assert.Equal("A rampa 3 é a única de Interior de SP. Abra outra antes.", recusa.Mensagem);
+
+        // Com a segunda rampa da capital cobrindo o interior, a troca passa.
+        Assert.True(Fazer(centro, TipoComando.MudarDestino, 11, destino: "ISP").Ok);
+        Assert.True(Fazer(centro, TipoComando.MudarDestino, 3, destino: "SPC").Ok);
+    }
+
+    [Fact]
+    public void Destinos_salvos_que_deixam_algum_sem_rampa_sao_ignorados()
+    {
+        var centro = new CentroDeDistribuicao(Inicio, 1, new Dictionary<int, string> { [3] = "SPC" });
+        Assert.Equal("ISP", centro.Triador.Rampa(3)!.Destino!.Codigo);
+    }
+
+    [Fact]
+    public void Operacao_segue_no_ritmo_depois_de_trocar_destinos()
+    {
+        var centro = Novo();
+        Fazer(centro, TipoComando.MudarDestino, 11, destino: "ISP");
+        Fazer(centro, TipoComando.MudarDestino, 3, destino: "SPC");
+        centro.Avancar(TimeSpan.FromHours(2));
+
+        Assert.True(centro.Fotografar().Ritmo.PorHora > 2_000);
+        Assert.Equal(0, centro.Triador.Metricas.Erros);
+    }
+
+    [Fact]
     public void Pacote_errado_e_achado_e_volta_para_a_esteira()
     {
         var centro = Novo();

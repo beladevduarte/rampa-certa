@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace RampaCerta.Motor;
 
 public enum TipoComando
@@ -15,8 +17,9 @@ public enum TipoComando
 
 public enum EventoSimulado { Pico, LeitorSujo, RampaErrada, RampaTravada, EquipeLigada, EquipeDesligada }
 
+// Sem o tipo obrigatório, um corpo vazio viraria o primeiro da lista: parar a esteira.
 public sealed record Comando(
-    TipoComando Tipo, int? Rampa = null, string? Etiqueta = null, string? Cep = null,
+    [property: JsonRequired] TipoComando Tipo, int? Rampa = null, string? Etiqueta = null, string? Cep = null,
     string? Destino = null, EventoSimulado? Evento = null);
 
 public sealed record Resultado(bool Ok, string Mensagem)

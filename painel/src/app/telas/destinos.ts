@@ -1,30 +1,28 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Centro } from '../centro/centro';
 import { Rampa } from '../centro/modelos';
-import { corredorDa, situacaoDa } from '../centro/regras';
+import { corredorDa, situacaoDa, unicaDoDestino } from '../centro/regras';
 
 @Component({
   selector: 'app-tela-destinos',
   template: `
     <h1>Destino de cada rampa</h1>
     <p>Uma gaiola leva um destino só. Se houver pacotes nela, a gaiola é fechada antes da troca.</p>
-    @if (semRampa().length) {
-      <p class="falta" role="alert">Sem rampa: {{ semRampa().join(', ') }}. Esses pacotes vão para a conferência.</p>
-    }
+    <p>Todo destino precisa de uma rampa. Para trocar a única de um destino, abra outra para ele antes.</p>
     <ul>
       @for (rampa of rampas(); track rampa.numero) {
         <li [class]="'corredor-' + corredorDa(rampa.numero)">
           <span class="numero-rampa">{{ rampa.numero }}</span>
           <label>
-            <span>{{ situacaoDa(rampa) }}, {{ rampa.quantidade }} na gaiola</span>
-            <select #lista [disabled]="ocupada() === rampa.numero" (change)="escolher(rampa, lista.value)"
+            <span>{{ situacaoDa(rampa) }}, {{ rampa.quantidade }} na gaiola{{ unica(rampa) ? ', única deste destino' : '' }}</span>
+            <select #lista [disabled]="ocupada() === rampa.numero || unica(rampa)" (change)="escolher(rampa, lista.value)"
               [attr.aria-label]="'Destino da rampa ' + rampa.numero">
               @for (destino of destinos(); track destino.codigo) {
                 <option [value]="destino.codigo" [selected]="destino.codigo === (escolhas()[rampa.numero] ?? rampa.destino.codigo)">{{ destino.nome }}</option>
               }
             </select>
           </label>
-          @if (mudou(rampa)) {
+          @if (mudou(rampa) && !unica(rampa)) {
             <button class="botao forte" type="button" [disabled]="ocupada() === rampa.numero" (click)="trocar(rampa)">
               {{ rampa.quantidade ? 'Fechar gaiola e trocar' : 'Trocar' }}
             </button>
@@ -37,7 +35,7 @@ import { corredorDa, situacaoDa } from '../centro/regras';
     :host { display: block; width: min(1180px, 100%); margin: 0 auto; padding: 24px 20px 40px; }
     h1 { font-size: clamp(28px, 4vw, 40px); }
     p { margin-top: 8px; font-size: 19px; color: var(--tinta-2); max-width: 62ch; }
-    .falta { max-width: none; padding: 14px 18px; border-radius: 10px; background: var(--atencao); color: var(--na-atencao); font-weight: 600; }
+    select:disabled { opacity: 0.6; }
     ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 10px; margin: 22px 0 0; padding: 0; list-style: none; }
     li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; border-radius: 12px; background: var(--mesa); }
     .numero-rampa { font-size: 42px; }
@@ -54,10 +52,10 @@ export class TelaDestinos {
   protected readonly ocupada = signal<number | null>(null);
   protected readonly rampas = computed(() => this.centro.quadro()!.rampas);
   protected readonly destinos = computed(() => this.centro.planta()!.destinos);
-  protected readonly semRampa = computed(() => {
-    const atendidos = new Set(this.rampas().map((r) => r.destino.codigo));
-    return this.destinos().filter((d) => !atendidos.has(d.codigo)).map((d) => d.nome);
-  });
+
+  protected unica(rampa: Rampa): boolean {
+    return unicaDoDestino(rampa, this.rampas());
+  }
 
   protected mudou(rampa: Rampa): boolean {
     return (this.escolhas()[rampa.numero] ?? rampa.destino.codigo) !== rampa.destino.codigo;
