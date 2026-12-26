@@ -106,4 +106,4 @@ Um dos testes simula quatro horas de operação, com três sementes diferentes, 
 
 ## Licença
 
-MIT. Veja o arquivo [LICENSE](LICENSE).
+Todos os direitos reservados. O código está público para leitura e avaliação; para reutilizar, peça autorização. Veja o arquivo [LICENSE](LICENSE).
