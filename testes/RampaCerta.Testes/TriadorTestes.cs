@@ -18,7 +18,7 @@ public class TriadorTestes
 
     private static void Entregar(Triador triador, string etiqueta, string cep)
     {
-        var rampa = triador.RegistrarLeitura(etiqueta, cep).Rampa!.Value;
+        var rampa = triador.RegistrarLeitura(etiqueta, cep, Agora).Rampa!.Value;
         Assert.True(triador.DeveDesviar(etiqueta, rampa));
         Assert.True(triador.ConfirmarChegada(etiqueta, rampa, 500, Agora));
     }
@@ -27,7 +27,7 @@ public class TriadorTestes
     public void Manda_para_a_rampa_do_destino()
     {
         var triador = Montar();
-        Assert.Equal(2, triador.RegistrarLeitura("A", Minas).Rampa);
+        Assert.Equal(2, triador.RegistrarLeitura("A", Minas, Agora).Rampa);
         Assert.False(triador.DeveDesviar("A", 1));
         Assert.True(triador.DeveDesviar("A", 2));
     }
@@ -36,8 +36,8 @@ public class TriadorTestes
     public void Etiqueta_ilegivel_ganha_uma_segunda_leitura_antes_da_conferencia()
     {
         var triador = Montar();
-        Assert.Null(triador.RegistrarLeitura("A", null).Rampa);
-        Assert.Equal(new Decisao(12, MotivoConferencia.EtiquetaNaoLida), triador.RegistrarLeitura("A", null));
+        Assert.Null(triador.RegistrarLeitura("A", null, Agora).Rampa);
+        Assert.Equal(new Decisao(12, MotivoConferencia.EtiquetaNaoLida), triador.RegistrarLeitura("A", null, Agora));
     }
 
     [Fact]
@@ -45,19 +45,19 @@ public class TriadorTestes
     {
         var triador = Montar(gaiola: 1);
         Entregar(triador, "cheia", Capital);
-        Assert.Null(triador.RegistrarLeitura("A", Capital).Rampa);
+        Assert.Null(triador.RegistrarLeitura("A", Capital, Agora).Rampa);
         triador.Rampa(1)!.FecharGaiola(Agora);
         triador.Rampa(1)!.ColocarGaiolaNova(Agora);
-        Assert.Equal(1, triador.RegistrarLeitura("A", null).Rampa);
+        Assert.Equal(1, triador.RegistrarLeitura("A", null, Agora).Rampa);
     }
 
     [Fact]
     public void Cep_sem_rota_vai_direto_para_a_conferencia() =>
-        Assert.Equal(new Decisao(12, MotivoConferencia.CepSemRota), Montar().RegistrarLeitura("A", "00000-123"));
+        Assert.Equal(new Decisao(12, MotivoConferencia.CepSemRota), Montar().RegistrarLeitura("A", "00000-123", Agora));
 
     [Fact]
     public void Destino_sem_rampa_vai_para_a_conferencia() =>
-        Assert.Equal(new Decisao(12, MotivoConferencia.DestinoSemRampa), Montar().RegistrarLeitura("A", "90010-000"));
+        Assert.Equal(new Decisao(12, MotivoConferencia.DestinoSemRampa), Montar().RegistrarLeitura("A", "90010-000", Agora));
 
     [Fact]
     public void Enche_uma_rampa_e_guarda_a_outra_para_a_troca()
@@ -71,7 +71,7 @@ public class TriadorTestes
     public void Conta_quem_esta_a_caminho_antes_de_escolher_a_rampa()
     {
         var triador = Montar(2, 5, (1, "SPC"), (2, "SPC"));
-        Assert.Equal([1, 1, 2], new[] { "A", "B", "C" }.Select(e => triador.RegistrarLeitura(e, Capital).Rampa!.Value));
+        Assert.Equal([1, 1, 2], new[] { "A", "B", "C" }.Select(e => triador.RegistrarLeitura(e, Capital, Agora).Rampa!.Value));
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public class TriadorTestes
     {
         var triador = Montar(gaiola: 1);
         Entregar(triador, "cheia", Capital);
-        Assert.Null(triador.RegistrarLeitura("A", Capital).Rampa);
+        Assert.Null(triador.RegistrarLeitura("A", Capital, Agora).Rampa);
         Assert.False(triador.DeveDesviar("A", 1));
 
         triador.Rampa(1)!.FecharGaiola(Agora);
@@ -94,16 +94,16 @@ public class TriadorTestes
         var triador = Montar(gaiola: 1);
         Entregar(triador, "cheia", Capital);
 
-        Assert.Null(triador.RegistrarLeitura("A", Capital).Rampa);
-        Assert.Null(triador.RegistrarLeitura("A", Capital).Rampa);
-        Assert.Equal(new Decisao(12, MotivoConferencia.RampaIndisponivel), triador.RegistrarLeitura("A", Capital));
+        Assert.Null(triador.RegistrarLeitura("A", Capital, Agora).Rampa);
+        Assert.Null(triador.RegistrarLeitura("A", Capital, Agora).Rampa);
+        Assert.Equal(new Decisao(12, MotivoConferencia.RampaIndisponivel), triador.RegistrarLeitura("A", Capital, Agora));
     }
 
     [Fact]
     public void Nao_desvia_se_a_gaiola_encheu_depois_da_leitura()
     {
         var triador = Montar(gaiola: 1);
-        triador.RegistrarLeitura("A", Capital);
+        triador.RegistrarLeitura("A", Capital, Agora);
         Entregar(triador, "B", Capital);
         Assert.False(triador.DeveDesviar("A", 1));
     }
@@ -112,7 +112,7 @@ public class TriadorTestes
     public void Nao_desvia_se_a_rampa_mudou_de_destino_no_caminho()
     {
         var triador = Montar();
-        triador.RegistrarLeitura("A", Capital);
+        triador.RegistrarLeitura("A", Capital, Agora);
         triador.Rampa(1)!.MudarDestino(triador.Ceps.DestinoPorCodigo("RGS")!);
         Assert.False(triador.DeveDesviar("A", 1));
     }
@@ -121,7 +121,7 @@ public class TriadorTestes
     public void Pacote_na_rampa_errada_bloqueia_a_rampa_e_nao_entra_na_gaiola()
     {
         var triador = Montar();
-        triador.RegistrarLeitura("A", Minas);
+        triador.RegistrarLeitura("A", Minas, Agora);
 
         Assert.False(triador.ConfirmarChegada("A", 1, 500, Agora));
 
@@ -136,6 +136,6 @@ public class TriadorTestes
     public void Conferencia_cheia_mantem_o_pacote_na_esteira()
     {
         var triador = Montar(conferencia: 0);
-        Assert.Null(triador.RegistrarLeitura("A", "00000-123").Rampa);
+        Assert.Null(triador.RegistrarLeitura("A", "00000-123", Agora).Rampa);
     }
 }

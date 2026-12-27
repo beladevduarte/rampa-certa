@@ -70,6 +70,7 @@ import { corredorDa, haQuantoTempo, numero, rotaDoAlerta, situacaoDa, tomDa } fr
       <button class="botao" type="button" [disabled]="quadro().simulacao.leitorSujo" (click)="centro.simular('LeitorSujo')">Leitor sujo</button>
       <button class="botao" type="button" (click)="centro.simular('RampaErrada')">Pacote na rampa errada</button>
       <button class="botao" type="button" (click)="centro.simular('RampaTravada')">Rampa travada</button>
+      <button class="botao" type="button" (click)="centro.simular('DesviadorGasto')">Desviador gasto</button>
       <button class="botao" type="button" (click)="centro.simular(quadro().simulacao.equipe ? 'EquipeDesligada' : 'EquipeLigada')">
         {{ quadro().simulacao.equipe ? 'Tirar a equipe virtual' : 'Chamar a equipe virtual' }}
       </button>
@@ -119,7 +120,7 @@ import { corredorDa, haQuantoTempo, numero, rotaDoAlerta, situacaoDa, tomDa } fr
     .nome { grid-area: nome; font: 600 20px/1.2 var(--estreita); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .barra { grid-area: barra; height: 8px; border-radius: 4px; background: var(--vazio); overflow: hidden; }
     .barra i { display: block; height: 100%; background: var(--bom); transition: width 0.3s; }
-    .situacao { grid-area: situacao; font-size: 15px; color: var(--tinta-2); white-space: nowrap; }
+    .situacao { grid-area: situacao; font-size: 15px; color: var(--tinta-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .conta { grid-area: conta; font-size: 15px; font-weight: 600; }
     .atencao .barra i { background: var(--atencao); }
     .urgente .barra i { background: var(--urgente); }
@@ -148,7 +149,7 @@ import { corredorDa, haQuantoTempo, numero, rotaDoAlerta, situacaoDa, tomDa } fr
       .rampa .numero-rampa { font-size: 26px; }
       .nome { font-size: 18px; }
       .conta span { display: none; }
-      .situacao { overflow: hidden; text-overflow: ellipsis; }
+      .situacao { font: 600 16px/1.3 var(--estreita); }
       .simular h2 { width: 100%; }
       .simular .botao { flex: 1 1 auto; }
     }

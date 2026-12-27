@@ -19,6 +19,7 @@ import { Preferencias } from './centro/preferencias';
           Conferência @if (naConferencia(); as n) { <b>{{ n }}</b> }
         </a>
         <a routerLink="/destinos" routerLinkActive="aqui">Destinos</a>
+        <a routerLink="/analise" routerLinkActive="aqui">Análise</a>
       </nav>
       <div class="lado">
         <button class="pequeno" type="button" (click)="preferencias.trocarSom()" [attr.aria-pressed]="preferencias.som()">
@@ -98,7 +99,8 @@ import { Preferencias } from './centro/preferencias';
     }
     @media (max-width: 620px) {
       .marca span { display: none; }
-      nav a { font-size: 15px; gap: 5px; padding: 0 4px; }
+      nav { gap: 0; }
+      nav a { flex: 1 1 auto; font-size: 14px; gap: 4px; padding: 0 3px; }
       .pequeno { padding: 0 6px; font-size: 14px; white-space: normal; max-width: 84px; line-height: 1.15; }
       .parar, .ligar { padding: 0 14px; }
     }

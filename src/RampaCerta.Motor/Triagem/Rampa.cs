@@ -27,6 +27,7 @@ public sealed class Rampa(int numero, Destino? destino, int capacidade, DateTime
     public DateTimeOffset? AjudaDesde { get; private set; }
     public bool Assumida { get; private set; }
     public IReadOnlyList<PacoteErrado> Errados => _errados;
+    public Desviador Desviador { get; } = new();
 
     public EstadoRampa Estado =>
         _travada ? EstadoRampa.Travada
@@ -35,7 +36,18 @@ public sealed class Rampa(int numero, Destino? destino, int capacidade, DateTime
         : EstadoRampa.Livre;
 
     // Um pacote errado precisa sair antes que outros caiam em cima dele.
-    public bool Disponivel => Estado == EstadoRampa.Livre && _errados.Count == 0;
+    public bool Disponivel => MotivoIndisponivel is null;
+
+    public CausaDeVolta? MotivoIndisponivel =>
+        _errados.Count > 0 ? CausaDeVolta.PacoteErrado
+        : Desviador.Estado == EstadoDesviador.NoLimite ? CausaDeVolta.DesviadorNoLimite
+        : Estado switch
+        {
+            EstadoRampa.Cheia => CausaDeVolta.GaiolaCheia,
+            EstadoRampa.TrocandoGaiola => CausaDeVolta.TrocaDeGaiola,
+            EstadoRampa.Travada => CausaDeVolta.RampaTravada,
+            _ => null,
+        };
 
     public double Ocupacao => (double)Quantidade / Capacidade;
 

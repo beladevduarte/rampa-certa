@@ -13,9 +13,10 @@ public enum TipoComando
     ResolverConferencia, SepararDevolucao,
     MudarDestino,
     Simular,
+    TrocarDesviador,
 }
 
-public enum EventoSimulado { Pico, LeitorSujo, RampaErrada, RampaTravada, EquipeLigada, EquipeDesligada }
+public enum EventoSimulado { Pico, LeitorSujo, RampaErrada, RampaTravada, EquipeLigada, EquipeDesligada, DesviadorGasto }
 
 // Sem o tipo obrigatório, um corpo vazio viraria o primeiro da lista: parar a esteira.
 public sealed record Comando(

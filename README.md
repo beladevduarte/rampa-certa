@@ -22,6 +22,7 @@ A esteira deste repositório é simulada: nenhum equipamento real foi conectado.
 | Esteira lotada | A entrada fecha antes de entupir. |
 | CEP sem rota | Vai direto para a conferência. |
 | Troca que deixaria um destino sem rampa | É recusada: sem saída, os pacotes dele voltariam para a esteira até parar tudo. |
+| Desviador gasto | A resposta fica lenta antes de falhar. O sistema avisa com a rampa funcionando e diz quantos pacotes ainda passam. No limite, a rampa para de receber em vez de errar. |
 | Painel com o wi-fi ruim | Perde os quadros do meio, sem atrasar a esteira nem os outros painéis. |
 
 ## As telas
@@ -35,6 +36,10 @@ A esteira deste repositório é simulada: nenhum equipamento real foi conectado.
 **Conferência.** A pessoa digita o CEP e a rampa aparece antes de confirmar. Funciona só com teclado e com leitor de mão USB.
 
 **Destinos.** Troca o destino de uma rampa. Como uma gaiola leva um destino só, a atual é fechada antes.
+
+**Análise.** Por que pacotes deram mais uma volta na última hora, com a rampa mais afetada e o que fazer. Mostra também quais gaiolas enchem primeiro e o tempo de resposta de cada desviador.
+
+![Tela de análise, com as causas das voltas extras, a previsão das gaiolas e os desviadores](docs/analise.jpg)
 
 Algumas escolhas de quem pensou no uso:
 
@@ -55,7 +60,7 @@ flowchart LR
   N --> P
 ```
 
-O `Triador` toma as decisões e não conhece a esteira. Ele recebe três avisos: pacote lido, pacote chegando ao desviador e pacote confirmado na rampa. Hoje quem avisa é o simulador; um CLP entraria no mesmo lugar.
+O `Triador` toma as decisões e não conhece a esteira. Ele recebe quatro avisos: pacote lido, pacote chegando ao desviador, tempo que o desviador levou para agir e pacote confirmado na rampa. Hoje quem avisa é o simulador; um CLP entraria no mesmo lugar.
 
 O motor não depende de servidor, relógio ou banco. Avança em passos fixos de 100 ms com sorteio por semente, então o mesmo começo leva sempre ao mesmo resultado. Isso permite testar horas de operação em segundos e rodar o mesmo código C# no servidor e, compilado para WebAssembly, no navegador.
 
@@ -95,13 +100,14 @@ dotnet test testes/RampaCerta.Testes
 cd painel && npm test
 ```
 
-Um dos testes simula quatro horas de operação, com três sementes diferentes, e exige zero pacotes na rampa errada. Outros cobrem a API com banco e SignalR de verdade, inclusive reiniciar o servidor e manter os destinos trocados.
+Um dos testes simula quatro horas de operação, com três sementes diferentes, e exige zero pacotes na rampa errada. Outro compara a previsão de cada gaiola com a hora em que ela encheu de verdade: em 702 previsões, feitas com a gaiola pela metade, o erro mediano ficou perto de 20%. Outros cobrem a API com banco e SignalR de verdade, inclusive reiniciar o servidor e manter os destinos trocados.
 
 ## Limites
 
 - Não há login. Para uso real, trocar destinos e ligar a esteira precisariam de permissão.
 - O estado da esteira vive na memória de um servidor só. No banco ficam as gaiolas, as ações e os destinos.
 - O botão de parar é um comando de software e não substitui a parada de emergência física.
+- O desgaste do desviador é simulado. Os tempos (120 ms normal, 200 ms no limite) são valores de exemplo, não de um fabricante.
 - As faixas de CEP seguem a divisão geral por estado e não cobrem exceções.
 
 ## Licença

@@ -54,6 +54,17 @@ public sealed class EsteiraSimulada(Triador triador, Tracado tracado, Random sor
     public DateTimeOffset LeitorSujoAte { get; internal set; }
     public bool ErrarProximoDesvio { get; internal set; }
 
+    private readonly Dictionary<int, double> _atrasoDoDesviador = [];
+    private readonly HashSet<int> _desgastando = [];
+
+    internal void GastarDesviador(int rampa) => _desgastando.Add(rampa);
+
+    internal void TrocarDesviador(int rampa)
+    {
+        _desgastando.Remove(rampa);
+        _atrasoDoDesviador.Remove(rampa);
+    }
+
     internal void Ligar(bool ligada) => Ligada = ligada;
 
     public void Avancar(TimeSpan intervalo, DateTimeOffset agora)
@@ -89,7 +100,7 @@ public sealed class EsteiraSimulada(Triador triador, Tracado tracado, Random sor
         var leu = caixa.Legivel || sorteio.NextDouble() < 0.35;
         if (agora < LeitorSujoAte && sorteio.NextDouble() < 0.4) leu = false;
 
-        var decisao = triador.RegistrarLeitura(caixa.Etiqueta, leu ? caixa.CepImpresso : null);
+        var decisao = triador.RegistrarLeitura(caixa.Etiqueta, leu ? caixa.CepImpresso : null, agora);
         caixa.Alvo = decisao.Rampa;
         caixa.Lida = leu || caixa.Lida;
         caixa.Voltas++;
@@ -99,10 +110,19 @@ public sealed class EsteiraSimulada(Triador triador, Tracado tracado, Random sor
     {
         if (!triador.DeveDesviar(caixa.Etiqueta, rampa) && !DesviaErrado(caixa, rampa)) return false;
 
+        triador.RegistrarAcionamento(rampa, Acionar(rampa), agora);
         triador.ConfirmarChegada(caixa.Etiqueta, rampa, caixa.PesoGramas, agora);
         if (rampa == triador.RampaConferencia) _impressos[caixa.Etiqueta] = caixa.CepImpresso;
         _desvios.Enqueue(new(++_sequencia, caixa.Etiqueta, rampa, agora));
         return true;
+    }
+
+    /// <summary>Peça boa perde quase nada por uso. A gasta piora a cada pacote.</summary>
+    private int Acionar(int rampa)
+    {
+        var atraso = _atrasoDoDesviador.GetValueOrDefault(rampa) + (_desgastando.Contains(rampa) ? 5 : 0.01);
+        _atrasoDoDesviador[rampa] = atraso;
+        return (int)Math.Round(Desviador.Normal + atraso + sorteio.Next(-4, 5));
     }
 
     private bool DesviaErrado(Caixa caixa, int rampa)

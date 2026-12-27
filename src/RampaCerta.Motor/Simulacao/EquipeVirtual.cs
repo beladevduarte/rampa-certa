@@ -27,7 +27,7 @@ internal sealed class EquipeVirtual(CentroDeDistribuicao centro, Triador triador
             EstadoRampa.Travada => TipoComando.DestravarRampa,
             EstadoRampa.Cheia => TipoComando.FecharGaiola,
             EstadoRampa.TrocandoGaiola => TipoComando.ColocarGaiolaNova,
-            _ => null,
+            _ => rampa.Desviador.Estado == EstadoDesviador.Bom ? null : TipoComando.TrocarDesviador,
         };
 
     private void Atender(int numero, TipoComando? tarefa, DateTimeOffset agora)
@@ -56,6 +56,7 @@ internal sealed class EquipeVirtual(CentroDeDistribuicao centro, Triador triador
             TipoComando.FecharGaiola => (4, 14),
             TipoComando.ColocarGaiolaNova => (8, 16),
             TipoComando.DestravarRampa => (15, 28),
+            TipoComando.TrocarDesviador => (25, 45),
             TipoComando.DevolverErrado => (10, 18),
             _ => (6, 14),
         };
