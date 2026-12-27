@@ -1,9 +1,10 @@
 import { Caixa, Planta, Rampa } from './modelos';
-import { chegandoNa, destinoDoCep, formatarCep, haQuantoTempo, situacaoDa, tomDa, unicaDoDestino } from './regras';
+import { chegandoNa, destinoDoCep, emQuantoTempo, formatarCep, haQuantoTempo, situacaoDa, tomDa, unicaDoDestino } from './regras';
 
 const rampa = (parte: Partial<Rampa> = {}): Rampa => ({
   numero: 1, destino: { codigo: 'SPC', nome: 'São Paulo Capital' }, estado: 'Livre', quantidade: 5, capacidade: 24, pesoGramas: 0,
-  desde: '', assumida: false, ajuda: false, errados: [], porHora: 0, ...parte,
+  desde: '', assumida: false, ajuda: false, errados: [], porHora: 0, encheEmSegundos: null,
+  desviador: { estado: 'Bom', milissegundos: 120, pacotesAteOLimite: null }, ...parte,
 });
 
 describe('regras do painel', () => {
@@ -27,6 +28,20 @@ describe('regras do painel', () => {
     const errado = rampa({ errados: [{ etiqueta: 'A', cepLido: null, destino: null, pesoGramas: 1, desde: '' }] });
     expect(tomDa(errado)).toBe('urgente');
     expect(situacaoDa(errado)).toBe('Pacote errado');
+  });
+
+  it('mostra a previsão, mas o problema vem antes', () => {
+    expect(situacaoDa(rampa({ encheEmSegundos: 190 }))).toBe('Enche: 3 min');
+    expect(situacaoDa(rampa({ encheEmSegundos: 40 }))).toBe('Quase cheia');
+    expect(situacaoDa(rampa({ encheEmSegundos: 190, estado: 'Travada' }))).toBe('Travada');
+    expect([59, 60, 89, 3500, 3600].map(emQuantoTempo)).toEqual(['menos de 1 min', '1 min', '1 min', '58 min', 'mais de 1 h']);
+  });
+
+  it('desviador lento pede atenção e no limite é urgente', () => {
+    const com = (estado: 'Lento' | 'NoLimite') => rampa({ desviador: { estado, milissegundos: 160, pacotesAteOLimite: 8 } });
+    expect(tomDa(com('Lento'))).toBe('atencao');
+    expect(tomDa(com('NoLimite'))).toBe('urgente');
+    expect(situacaoDa(com('NoLimite'))).toBe('Desviador parado');
   });
 
   it('sabe quando a rampa é a única do destino', () => {

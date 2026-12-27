@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { Centro } from '../centro/centro';
 import { Comando, TipoComando } from '../centro/modelos';
 import { Preferencias } from '../centro/preferencias';
-import { chegandoNa, corredorDa, destinoDoCep, numero, quilos } from '../centro/regras';
+import { chegandoNa, corredorDa, destinoDoCep, emQuantoTempo, numero, quilos } from '../centro/regras';
 
 interface Tarefa { titulo: string; detalhe: string; botao: string; comando: Omit<Comando, 'rampa'>; tom: 'calmo' | 'atencao' | 'urgente' }
 
@@ -126,7 +126,7 @@ export class TelaRampa {
     if (!this.centro.quadro()!.ligada) return 'Esteira parada';
     const segundos = chegandoNa(this.id(), this.centro.quadro()!.caixas, this.centro.planta()!);
     if (!segundos.length) return 'Nenhum pacote a caminho';
-    const proximo = `próximo em ${Math.ceil(segundos[0])} s`;
+    const proximo = `próximo em ${Math.ceil(segundos[0])}\u00a0s`;
     return segundos.length === 1 ? `1 a caminho, ${proximo}` : `${segundos.length} a caminho, ${proximo}`;
   });
 
@@ -149,17 +149,28 @@ export class TelaRampa {
       case 'TrocandoGaiola':
         return { titulo: 'Coloque a gaiola nova', tom: 'atencao', botao: 'Gaiola no lugar', detalhe: 'A rampa volta a receber quando você confirmar.', comando: { tipo: 'ColocarGaiolaNova' } };
     }
+    const { estado, milissegundos, pacotesAteOLimite } = r.desviador;
+    if (estado === 'NoLimite') {
+      return { titulo: 'Desviador no limite', tom: 'urgente', botao: 'Desviador trocado', detalhe: 'A rampa parou de receber para não errar pacote.', comando: { tipo: 'TrocarDesviador' } };
+    }
+    if (estado === 'Lento') {
+      const prazo = pacotesAteOLimite ? `Troque antes de mais ${pacotesAteOLimite} pacotes.` : 'Troque antes que pare.';
+      return {
+        titulo: 'Desviador lento', tom: 'atencao', botao: 'Desviador trocado', comando: { tipo: 'TrocarDesviador' },
+        detalhe: `Está demorando ${milissegundos} ms e o normal é ${this.centro.planta()!.desviadorNormal}. ${prazo}`,
+      };
+    }
     const faltam = r.capacidade - r.quantidade;
     const quase = r.quantidade >= r.capacidade * 0.8;
     return {
       titulo: quase ? 'Quase cheia' : 'Tudo certo', tom: quase ? 'atencao' : 'calmo', botao: 'Fechar gaiola', comando: { tipo: 'FecharGaiola' },
-      detalhe: quase ? `${faltam === 1 ? 'Falta 1 pacote' : `Faltam ${faltam} pacotes`}. Deixe a próxima gaiola perto.` : `Cabem mais ${faltam} pacotes.`,
+      detalhe: quase ? `${faltam === 1 ? 'Falta 1 pacote' : `Faltam ${faltam} pacotes`}. Deixe a próxima gaiola perto.` : `Cabem mais ${faltam} pacotes.${r.encheEmSegundos === null ? '' : ` Enche em ${emQuantoTempo(r.encheEmSegundos)}.`}`,
     };
   });
 
   protected readonly podeAgir = computed(() => {
     const r = this.rampa()!;
-    return r.estado !== 'Livre' || r.quantidade > 0 || r.errados.length > 0;
+    return r.estado !== 'Livre' || r.quantidade > 0 || r.errados.length > 0 || r.desviador.estado !== 'Bom';
   });
 
   constructor() {

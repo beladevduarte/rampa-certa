@@ -1,10 +1,20 @@
 namespace RampaCerta.Motor.Triagem;
 
+/// <summary>Por que um pacote passou pela rampa dele e continuou na esteira.</summary>
+public enum CausaDeVolta
+{
+    EtiquetaNaoLida, GaiolaCheia, TrocaDeGaiola, RampaTravada, PacoteErrado, DesviadorNoLimite, ConferenciaCheia, DestinoMudou,
+}
+
+/// <summary>Voltas extras de uma causa e a rampa que mais pesou nela.</summary>
+public sealed record VoltasExtras(CausaDeVolta Causa, int Quantidade, int? RampaMaisAfetada);
+
 /// <summary>Ritmo da última hora. Mede rampa e esteira, nunca a pessoa.</summary>
 public sealed class MetricasDeTriagem
 {
     private static readonly TimeSpan Janela = TimeSpan.FromMinutes(5);
     private readonly Queue<(DateTimeOffset Quando, int Rampa, bool Primeira)> _ultimaHora = new();
+    private readonly Queue<(DateTimeOffset Quando, CausaDeVolta Causa, int? Rampa)> _voltas = new();
     private DateTimeOffset? _inicio;
 
     public int Total { get; private set; }
@@ -20,14 +30,27 @@ public sealed class MetricasDeTriagem
 
     internal void RegistrarErro() => Erros++;
 
-    /// <summary>Pacotes por hora, projetados pelos últimos cinco minutos.</summary>
-    public int PorHora(DateTimeOffset agora, int? rampa = null)
+    internal void RegistrarVolta(CausaDeVolta causa, int? rampa, DateTimeOffset agora) => _voltas.Enqueue((agora, causa, rampa));
+
+    /// <summary>Voltas extras da última hora, da causa mais comum para a menos comum.</summary>
+    public IReadOnlyList<VoltasExtras> VoltasPorCausa(DateTimeOffset agora)
     {
+        while (_voltas.TryPeek(out var antiga) && antiga.Quando < agora.AddHours(-1)) _voltas.Dequeue();
+        return [.. _voltas.GroupBy(v => v.Causa)
+            .Select(g => new VoltasExtras(g.Key, g.Count(),
+                g.Where(v => v.Rampa is not null).GroupBy(v => v.Rampa).OrderByDescending(r => r.Count()).ThenBy(r => r.Key).FirstOrDefault()?.Key))
+            .OrderByDescending(v => v.Quantidade).ThenBy(v => v.Causa)];
+    }
+
+    /// <summary>Pacotes por hora, projetados pelos últimos cinco minutos ou pela janela pedida.</summary>
+    public int PorHora(DateTimeOffset agora, int? rampa = null, TimeSpan? janela = null)
+    {
+        var periodo = janela ?? Janela;
         if (_inicio is null) return 0;
         var medido = agora - _inicio.Value;
-        if (medido > Janela) medido = Janela;
+        if (medido > periodo) medido = periodo;
         if (medido < TimeSpan.FromSeconds(30)) return 0;
-        var quantos = _ultimaHora.Count(p => p.Quando > agora - Janela && (rampa is null || p.Rampa == rampa));
+        var quantos = _ultimaHora.Count(p => p.Quando > agora - periodo && (rampa is null || p.Rampa == rampa));
         return (int)Math.Round(quantos / medido.TotalHours);
     }
 

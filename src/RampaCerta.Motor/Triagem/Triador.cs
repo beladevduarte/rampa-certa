@@ -17,6 +17,9 @@ public sealed class Triador
     public const int LeiturasAntesDaConferencia = 2;
     public const int VoltasAntesDaConferencia = 3;
 
+    /// <summary>Destino de pouco volume recebe um pacote por minuto; cinco minutos dariam uma previsão que pula.</summary>
+    private static readonly TimeSpan JanelaDaPrevisao = TimeSpan.FromMinutes(15);
+
     private sealed class Rastreio
     {
         public string? CepLido;
@@ -24,6 +27,7 @@ public sealed class Triador
         public int? Alvo;
         public MotivoConferencia? Motivo;
         public int Passagens;
+        public (CausaDeVolta Causa, int? Rampa)? PorQueFicou;
     }
 
     private readonly TabelaDeCeps _ceps;
@@ -52,12 +56,14 @@ public sealed class Triador
 
     public Rampa? Rampa(int numero) => _rampas.GetValueOrDefault(numero);
 
-    public Decisao RegistrarLeitura(string etiqueta, string? cepLido)
+    public Decisao RegistrarLeitura(string etiqueta, string? cepLido, DateTimeOffset agora)
     {
         if (!_rastreios.TryGetValue(etiqueta, out var pacote))
             _rastreios[etiqueta] = pacote = new Rastreio();
 
         pacote.Passagens++;
+        if (pacote.PorQueFicou is var (causa, rampa)) Metricas.RegistrarVolta(causa, rampa, agora);
+        pacote.PorQueFicou = null;
         pacote.CepLido = cepLido ?? pacote.CepLido;
         _leituras.Enqueue(cepLido is not null);
         if (_leituras.Count > 60) _leituras.Dequeue();
@@ -65,7 +71,16 @@ public sealed class Triador
         var decisao = Decidir(pacote);
         pacote.Alvo = decisao.Rampa;
         pacote.Motivo = decisao.Motivo;
+        if (decisao.Rampa is null) pacote.PorQueFicou = PorQueNaoSai(pacote);
         return decisao;
+    }
+
+    private (CausaDeVolta, int?) PorQueNaoSai(Rastreio pacote)
+    {
+        if (pacote.Motivo is not null) return (CausaDeVolta.ConferenciaCheia, RampaConferencia);
+        if (pacote.Destino is null) return (CausaDeVolta.EtiquetaNaoLida, null);
+        var parada = _rampas.Values.First(r => r.Destino == pacote.Destino);
+        return (parada.MotivoIndisponivel!.Value, parada.Numero);
     }
 
     private Decisao Decidir(Rastreio pacote)
@@ -81,18 +96,38 @@ public sealed class Triador
         var doDestino = _rampas.Values.Where(r => r.Destino == pacote.Destino).ToList();
         if (doDestino.Count == 0) return ParaConferencia(MotivoConferencia.DestinoSemRampa);
 
-        // Com duas rampas para o mesmo destino, enche uma e guarda a outra: se as duas
-        // enchessem juntas, não haveria onde soltar durante a troca de gaiola.
-        var melhor = doDestino.Where(r => r.Disponivel)
-            .OrderBy(r => r.Quantidade + ACaminho(r.Numero) >= r.Capacidade)
-            .ThenByDescending(r => r.Ocupacao)
-            .FirstOrDefault();
-        if (melhor is not null) return new(melhor.Numero, null);
+        if (Escolher(doDestino) is { } melhor) return new(melhor.Numero, null);
 
         return pacote.Passagens < VoltasAntesDaConferencia
             ? new(null, null)
             : ParaConferencia(MotivoConferencia.RampaIndisponivel);
     }
+
+    /// <summary>
+    /// Com duas rampas para o mesmo destino, enche uma e guarda a outra: se as duas
+    /// enchessem juntas, não haveria onde soltar durante a troca de gaiola.
+    /// </summary>
+    private Rampa? Escolher(IEnumerable<Rampa> doDestino) =>
+        doDestino.Where(r => r.Disponivel)
+            .OrderBy(r => r.Quantidade + ACaminho(r.Numero) >= r.Capacidade)
+            .ThenByDescending(r => r.Ocupacao)
+            .FirstOrDefault();
+
+    /// <summary>
+    /// Tempo até a gaiola encher no ritmo atual do destino. Nulo quando a rampa não está
+    /// recebendo, inclusive quando outra do mesmo destino está na frente.
+    /// </summary>
+    public TimeSpan? EncheEm(Rampa rampa, DateTimeOffset agora)
+    {
+        var doDestino = _rampas.Values.Where(r => r.Destino == rampa.Destino).ToList();
+        if (Escolher(doDestino) != rampa) return null;
+        var porHora = doDestino.Sum(r => Metricas.PorHora(agora, r.Numero, JanelaDaPrevisao));
+        return porHora == 0 ? null : TimeSpan.FromHours((double)(rampa.Capacidade - rampa.Quantidade) / porHora);
+    }
+
+    /// <summary>Aviso do desviador: quanto demorou entre a ordem e o movimento.</summary>
+    public void RegistrarAcionamento(int rampa, int milissegundos, DateTimeOffset agora) =>
+        Rampa(rampa)?.Desviador.Registrar(milissegundos, agora);
 
     private int ACaminho(int rampa) => _rastreios.Values.Count(p => p.Alvo == rampa);
 
@@ -107,10 +142,20 @@ public sealed class Triador
     public bool DeveDesviar(string etiqueta, int rampa)
     {
         if (!_rastreios.TryGetValue(etiqueta, out var pacote)) return false;
-        if (rampa == RampaConferencia) return pacote.Alvo == rampa && _conferencia.Count < CapacidadeConferencia;
+        if (rampa == RampaConferencia)
+        {
+            if (pacote.Alvo != rampa) return false;
+            if (_conferencia.Count < CapacidadeConferencia) return true;
+            pacote.PorQueFicou = (CausaDeVolta.ConferenciaCheia, rampa);
+            return false;
+        }
 
         var saida = _rampas[rampa];
-        if (!saida.Disponivel || pacote.Destino is null || saida.Destino != pacote.Destino) return false;
+        if (!saida.Disponivel || pacote.Destino is null || saida.Destino != pacote.Destino)
+        {
+            if (pacote.Alvo == rampa) pacote.PorQueFicou = (saida.MotivoIndisponivel ?? CausaDeVolta.DestinoMudou, rampa);
+            return false;
+        }
         return pacote.Alvo is not { } alvo || alvo == rampa || alvo == RampaConferencia || !_rampas[alvo].Disponivel;
     }
 

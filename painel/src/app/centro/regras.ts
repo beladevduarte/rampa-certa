@@ -1,4 +1,4 @@
-import { Alerta, Caixa, FaixaDeCep, Planta, Rampa } from './modelos';
+import { Alerta, Caixa, CausaDeVolta, FaixaDeCep, Planta, Rampa } from './modelos';
 
 /** Cada corredor tem uma cor, para a pessoa se achar de longe. A cor nunca indica problema. */
 export type Corredor = 'azul' | 'roxo' | 'petroleo' | 'rosa' | 'grafite';
@@ -15,7 +15,8 @@ export type Tom = 'bom' | 'atencao' | 'urgente';
 
 export function tomDa(rampa: Rampa): Tom {
   if (rampa.estado === 'Cheia' || rampa.estado === 'Travada' || rampa.errados.length || rampa.ajuda) return 'urgente';
-  if (rampa.estado === 'TrocandoGaiola' || rampa.quantidade >= rampa.capacidade * 0.8) return 'atencao';
+  if (rampa.desviador.estado === 'NoLimite') return 'urgente';
+  if (rampa.estado === 'TrocandoGaiola' || rampa.desviador.estado === 'Lento' || rampa.quantidade >= rampa.capacidade * 0.8) return 'atencao';
   return 'bom';
 }
 
@@ -23,9 +24,31 @@ export function situacaoDa(rampa: Rampa): string {
   if (rampa.errados.length) return 'Pacote errado';
   if (rampa.estado === 'Travada') return 'Travada';
   if (rampa.estado === 'Cheia') return 'Cheia';
+  if (rampa.desviador.estado === 'NoLimite') return 'Desviador parado';
   if (rampa.estado === 'TrocandoGaiola') return 'Sem gaiola';
-  return rampa.quantidade >= rampa.capacidade * 0.8 ? 'Quase cheia' : 'Recebendo';
+  const falta = rampa.encheEmSegundos;
+  if (rampa.quantidade >= rampa.capacidade * 0.8 || (falta !== null && falta < 60)) return 'Quase cheia';
+  return falta === null ? 'Livre' : `Enche: ${emQuantoTempo(falta)}`;
 }
+
+/** Previsão não tem precisão de segundos, então arredonda para minutos. */
+export function emQuantoTempo(segundos: number): string {
+  if (segundos < 60) return 'menos de 1 min';
+  const minutos = Math.round(segundos / 60);
+  return minutos < 60 ? `${minutos} min` : 'mais de 1 h';
+}
+
+/** Por que o pacote deu mais uma volta e o que fazer a respeito. */
+export const CAUSAS: Record<CausaDeVolta, { nome: string; acao: string }> = {
+  EtiquetaNaoLida: { nome: 'Etiqueta não lida', acao: 'Limpe o leitor e confira a impressão das etiquetas.' },
+  GaiolaCheia: { nome: 'Gaiola cheia', acao: 'Deixe a próxima gaiola na rampa antes de encher.' },
+  TrocaDeGaiola: { nome: 'Troca de gaiola', acao: 'Abra uma segunda rampa para o destino de mais volume.' },
+  RampaTravada: { nome: 'Rampa travada', acao: 'Veja o que está prendendo na rampa.' },
+  PacoteErrado: { nome: 'Pacote errado na rampa', acao: 'Tire o pacote errado para a rampa voltar.' },
+  DesviadorNoLimite: { nome: 'Desviador no limite', acao: 'Troque o desviador quando ele avisar que está lento.' },
+  ConferenciaCheia: { nome: 'Conferência cheia', acao: 'Reforce a conferência.' },
+  DestinoMudou: { nome: 'Destino mudou', acao: 'Mude destinos com a esteira vazia desse destino.' },
+};
 
 /** Destino sem rampa entope a esteira, então a única rampa de um destino não pode mudar. */
 export const unicaDoDestino = (rampa: Rampa, rampas: Rampa[]): boolean =>

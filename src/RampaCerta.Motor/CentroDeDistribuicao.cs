@@ -119,6 +119,12 @@ public sealed class CentroDeDistribuicao
                 rampa.Destravar(Agora);
                 return Resultado.Feito($"Rampa {rampa.Numero} liberada.");
 
+            case TipoComando.TrocarDesviador:
+                if (rampa.Desviador.Estado == EstadoDesviador.Bom) return Resultado.Recusado("Esse desviador está bom.");
+                rampa.Desviador.Trocar();
+                _esteira.TrocarDesviador(rampa.Numero);
+                return Resultado.Feito($"Desviador da rampa {rampa.Numero} trocado.");
+
             case TipoComando.PedirAjuda:
                 rampa.PedirAjuda(Agora);
                 return Resultado.Feito("Ajuda chamada.");
@@ -221,6 +227,13 @@ public sealed class CentroDeDistribuicao
                 var rampa = livres[_sorteio.Next(livres.Count)];
                 rampa.Travar(Agora);
                 return Resultado.Feito($"A rampa {rampa.Numero} travou.");
+            case EventoSimulado.DesviadorGasto:
+                // A rampa de mais movimento, para o desgaste aparecer logo.
+                var usada = _triador.Rampas.Where(r => r.Desviador.Estado == EstadoDesviador.Bom && _triador.EncheEm(r, Agora) is not null)
+                    .MaxBy(r => _triador.Metricas.PorHora(Agora, r.Numero));
+                if (usada is null) return Resultado.Recusado("Nenhuma rampa recebendo agora.");
+                _esteira.GastarDesviador(usada.Numero);
+                return Resultado.Feito($"O desviador da rampa {usada.Numero} começou a gastar.");
             case EventoSimulado.EquipeLigada:
             case EventoSimulado.EquipeDesligada:
                 _equipe.Ligada = evento == EventoSimulado.EquipeLigada;
@@ -231,7 +244,7 @@ public sealed class CentroDeDistribuicao
     }
 
     public Planta Planta { get; } = new(
-        EsteiraSimulada.Velocidade, MetaPorHora, RampaConferencia,
+        EsteiraSimulada.Velocidade, MetaPorHora, Desviador.Normal, Desviador.Limite, RampaConferencia,
         new(Tracado.Padrao.Reta, Tracado.Padrao.Curva, Tracado.Padrao.Comprimento,
             Tracado.Padrao.Entrada, Tracado.Padrao.Leitor, Tracado.Padrao.Rampas),
         [.. TabelaDeCeps.Brasil.Destinos], TabelaDeCeps.Brasil.Faixas);
@@ -242,7 +255,9 @@ public sealed class CentroDeDistribuicao
             c.Etiqueta, Math.Round(c.Posicao, 2), c.Alvo, c.Lida, c.Voltas, c.PesoGramas))],
         [.. _triador.Rampas.Select(r => new QuadroRampa(
             r.Numero, r.Destino!, r.Estado, r.Quantidade, r.Capacidade, r.PesoGramas, r.Desde, r.Assumida,
-            r.AjudaDesde is not null, [.. r.Errados], _triador.Metricas.PorHora(Agora, r.Numero)))],
+            r.AjudaDesde is not null, [.. r.Errados], _triador.Metricas.PorHora(Agora, r.Numero),
+            _esteira.Ligada && _triador.EncheEm(r, Agora) is { } falta ? (int)falta.TotalSeconds : null,
+            new(r.Desviador.Estado, r.Desviador.Milissegundos, r.Desviador.PacotesAteOLimite)))],
         new(CapacidadeConferencia, ConferenciaAssumida, _ajudaConferencia is not null,
             [.. _triador.Conferencia.Select(p => new QuadroPacoteConferencia(
                 p.Etiqueta, p.Motivo, p.CepLido, _esteira.CepImpresso(p.Etiqueta), p.PesoGramas, p.Desde))]),
@@ -250,6 +265,7 @@ public sealed class CentroDeDistribuicao
         new(_triador.Metricas.PorHora(Agora), Math.Round(_triador.Metricas.DePrimeira, 3),
             _triador.Metricas.Total, _triador.Metricas.Erros, _esteira.Fila, _esteira.Caixas.Count, _esteira.Lotacao,
             _triador.Metricas.PorMinuto(Agora, 20)),
+        _triador.Metricas.VoltasPorCausa(Agora),
         [.. _esteira.DesviosRecentes.Select(d => new QuadroDesvio(d.Sequencia, d.Etiqueta, d.Rampa))],
         new(_equipe.Ligada, Agora < _esteira.PicoAte, Agora < _esteira.LeitorSujoAte));
 
@@ -274,6 +290,12 @@ public sealed class CentroDeDistribuicao
                 Avisar($"ajuda-{n}", NivelAlerta.Agora, n, "Pediram ajuda", "Vá até a rampa", ajuda);
             if (rampa.Errados.Count > 0)
                 Avisar($"errado-{n}", NivelAlerta.Agora, n, "Pacote errado", "Tire o pacote e devolva à esteira", rampa.Errados[0].Desde);
+
+            if (rampa.Desviador.Estado == EstadoDesviador.NoLimite)
+                Avisar($"desviador-{n}", NivelAlerta.Agora, n, "Desviador no limite", "Troque a peça para a rampa voltar", rampa.Desviador.LentoDesde!.Value);
+            else if (rampa.Desviador.Estado == EstadoDesviador.Lento)
+                Avisar($"desviador-{n}", NivelAlerta.Logo, n, "Desviador lento",
+                    rampa.Desviador.PacotesAteOLimite is { } restam ? $"Troque antes de {restam} pacotes" : "Troque a peça antes que pare", rampa.Desviador.LentoDesde!.Value);
 
             if (rampa.Estado == EstadoRampa.Travada)
                 Avisar($"travada-{n}", NivelAlerta.Agora, n, "Rampa travada", "Solte o que prendeu e libere", rampa.Desde);

@@ -6,7 +6,7 @@ namespace RampaCerta.Motor;
 
 /// <summary>O que não muda durante a operação. O painel busca uma vez só.</summary>
 public sealed record Planta(
-    double Velocidade, int Meta, int RampaConferencia, QuadroTracado Tracado,
+    double Velocidade, int Meta, int DesviadorNormal, int DesviadorLimite, int RampaConferencia, QuadroTracado Tracado,
     IReadOnlyList<Destino> Destinos, IReadOnlyList<FaixaDeCep> Faixas);
 
 /// <summary>Fotografia do centro num instante, enviada cinco vezes por segundo.</summary>
@@ -14,6 +14,7 @@ public sealed record Quadro(
     DateTimeOffset Agora, bool Ligada,
     IReadOnlyList<QuadroCaixa> Caixas, IReadOnlyList<QuadroRampa> Rampas,
     QuadroConferencia Conferencia, IReadOnlyList<Alerta> Alertas, QuadroRitmo Ritmo,
+    IReadOnlyList<VoltasExtras> VoltasExtras,
     IReadOnlyList<QuadroDesvio> Desvios, QuadroSimulacao Simulacao);
 
 public sealed record QuadroTracado(
@@ -23,7 +24,10 @@ public sealed record QuadroCaixa(string Etiqueta, double Posicao, int? Rampa, bo
 
 public sealed record QuadroRampa(
     int Numero, Destino Destino, EstadoRampa Estado, int Quantidade, int Capacidade, int PesoGramas,
-    DateTimeOffset Desde, bool Assumida, bool Ajuda, IReadOnlyList<PacoteErrado> Errados, int PorHora);
+    DateTimeOffset Desde, bool Assumida, bool Ajuda, IReadOnlyList<PacoteErrado> Errados, int PorHora,
+    int? EncheEmSegundos, QuadroDesviador Desviador);
+
+public sealed record QuadroDesviador(EstadoDesviador Estado, int Milissegundos, int? PacotesAteOLimite);
 
 public sealed record QuadroConferencia(
     int Capacidade, bool Assumida, bool Ajuda, IReadOnlyList<QuadroPacoteConferencia> Pacotes);
